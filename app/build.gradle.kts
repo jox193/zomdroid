@@ -80,6 +80,7 @@ android {
                 // Package libc++_shared.so: the Mach-O loader (macho_loader.c) resolves the C++
                 // runtime imports of the game's macOS dylibs against it at run time.
                 arguments += "-DANDROID_STL=c++_shared"
+                arguments += "-DCMAKE_BUILD_TYPE=Release"
             }
         }
     }
