@@ -200,7 +200,7 @@ public class GameLauncher {
                 if (zinkShaderCache.isDirectory() || zinkShaderCache.mkdirs()) {
                     Os.setenv("MESA_SHADER_CACHE_DISABLE", "false", false);
                     Os.setenv("MESA_SHADER_CACHE_DIR", zinkShaderCache.getAbsolutePath(), false);
-                    Os.setenv("MESA_SHADER_CACHE_MAX_SIZE", "256M", false);
+                    Os.setenv("MESA_SHADER_CACHE_MAX_SIZE", "128M", false);
                 }
                 break;
             case NG_GL4ES: {
@@ -229,15 +229,17 @@ public class GameLauncher {
                 // texture memory at the cost of tile detail. Unset = 0 = the mechanism sleeps.
                 // override=false so a manual LIBGL_TEXBUDGET in the env-vars field still wins.
                 if (settings.isMemorySaver()) {
-                    Os.setenv("LIBGL_TEXBUDGET", "800", false);
+                    Os.setenv("LIBGL_TEXBUDGET", "512", false);
                 }
                 boolean isQualcomm = isQualcommGpu();
                 Os.setenv("ZOMDROID_GLES_MAJOR", isQualcomm ? "3" : "2", false);
                 Os.setenv("ZOMDROID_GLES_MINOR", isQualcomm ? "2" : "1", false);
                 Os.setenv("LIBGL_ES", "2", false);
                 Os.setenv("LIBGL_MIPMAP", "1", false);
-                Os.setenv("LIBGL_LOGSHADERERROR", "1", false);
-                Os.setenv("LIBGL_VGPU_DUMP", "1", false);
+                if (verboseNativeLogs) {
+                    Os.setenv("LIBGL_LOGSHADERERROR", "1", false);
+                    Os.setenv("LIBGL_VGPU_DUMP", "1", false);
+                }
                 // NG's ETC2 texture compression (LIBGL_ETC2, off in the library itself): same
                 // switch, same disk cache as the ZINK path above. Note it takes every texture
                 // of 512x512 and up at full resolution BEFORE the shrink logic runs, so with it
@@ -376,7 +378,7 @@ public class GameLauncher {
         // One line per garbage collection into native.log (stderr is mirrored there): heap before
         // -> after (committed) and the pause. The heap after a collection is what a world really
         // needs, which decides whether phones short on memory can get a lower -Xmx (2026-09-16).
-        jvmArgs.add("-Xlog:gc:stderr");
+        if (verboseNativeLogs) jvmArgs.add("-Xlog:gc:stderr");
 
 
         ArrayList<String> args = gameInstance.getArgsAsList();
@@ -437,7 +439,7 @@ public class GameLauncher {
             args.add("-debug");
         }
 
-        if (settings.getRenderer() == LauncherPreferences.Renderer.NG_GL4ES) {
+        if (verboseNativeLogs && settings.getRenderer() == LauncherPreferences.Renderer.NG_GL4ES) {
             args.add("-debuglog=Shader");
         }
 
