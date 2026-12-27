@@ -22,7 +22,7 @@ import java.util.Arrays;
 public class DpadControlElement extends AbstractControlElement {
     private final DpadControlDrawable drawable;
     private int pointerId = -1;
-    private static final float DPAD_DEAD_ZONE = 0.3f;
+    private static final float DPAD_DEAD_ZONE = 0.22f;
     private final AbstractControlElement.Type type;
     private static final int OUTLINE_ALPHA = 70; // 120;
     //private static final float OUTLINE_EXTRA_PX = 5f;
@@ -77,29 +77,39 @@ public class DpadControlElement extends AbstractControlElement {
         if (isPress) {
             float dx = x - this.drawable.centerX;
             float dy = y - this.drawable.centerY;
-            float r = this.drawable.size / 2;
-            float nx = clamp(dx / r, -1.f, 1.f);
-            float ny = clamp(dy / r, -1.f, 1.f);
-            if (ny < -DPAD_DEAD_ZONE) state |= 0x1;
-            if (nx > DPAD_DEAD_ZONE) state |= 0x2;
-            if (ny > DPAD_DEAD_ZONE) state |= 0x4;
-            if (nx < -DPAD_DEAD_ZONE) state |= 0x8;
+            float r = Math.max(this.drawable.size / 2f, 1f);
+            float nx = dx / r;
+            float ny = dy / r;
+            if (nx * nx + ny * ny >= DPAD_DEAD_ZONE * DPAD_DEAD_ZONE) {
+                double deg = Math.toDegrees(Math.atan2(ny, nx));
+                if (deg >= -116 && deg <= -64) state = 0x1;
+                else if (deg > -64 && deg < -26) state = 0x1 | 0x2;
+                else if (deg >= -26 && deg <= 26) state = 0x2;
+                else if (deg > 26 && deg < 64) state = 0x2 | 0x4;
+                else if (deg >= 64 && deg <= 116) state = 0x4;
+                else if (deg > 116 && deg < 154) state = 0x4 | 0x8;
+                else if (deg >= 154 || deg <= -154) state = 0x8;
+                else state = 0x8 | 0x1;
+            }
         }
-        int fresh = state & ~this.flashState;
+        int prevState = this.flashState;
+        int fresh = state & ~prevState;
         this.flashState = state;
         if (fresh != 0 && this.parentView.isPressFlash()) {
             long now = android.os.SystemClock.uptimeMillis();
             for (int i = 0; i < 4; i++) if ((fresh & (1 << i)) != 0) this.armFlashAt[i] = now;
             this.parentView.invalidate();
         }
+        if (state == prevState) return;
 
         if (this.inputType == InputType.GAMEPAD)
             InputNativeInterface.sendJoystickDpad(0, (char) state);
         else if (this.inputType == InputType.MNK) {
-            handleMNKBinding(getBindingUp(), (state & 0x1) != 0);
-            handleMNKBinding(getBindingRight(), (state & 0x2) != 0);
-            handleMNKBinding(getBindingDown(), (state & 0x4) != 0);
-            handleMNKBinding(getBindingLeft(), (state & 0x8) != 0);
+            int changed = state ^ prevState;
+            if ((changed & 0x1) != 0) handleMNKBinding(getBindingUp(), (state & 0x1) != 0);
+            if ((changed & 0x2) != 0) handleMNKBinding(getBindingRight(), (state & 0x2) != 0);
+            if ((changed & 0x4) != 0) handleMNKBinding(getBindingDown(), (state & 0x4) != 0);
+            if ((changed & 0x8) != 0) handleMNKBinding(getBindingLeft(), (state & 0x8) != 0);
         }
     }
 
@@ -112,6 +122,7 @@ public class DpadControlElement extends AbstractControlElement {
       switch (action) {
         case MotionEvent.ACTION_DOWN:
         case MotionEvent.ACTION_POINTER_DOWN: {
+          if (this.pointerId != -1) return false;
           float x = e.getX(actionIndex);
           float y = e.getY(actionIndex);
           if (!this.drawable.isPointOver(x, y)) return false;
