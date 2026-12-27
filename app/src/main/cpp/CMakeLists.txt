@@ -3,6 +3,11 @@ project(zomdroid)
 cmake_policy(SET CMP0079 NEW)
 set(CMAKE_C_STANDARD 11)
 
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+    add_compile_options(-O3 -DNDEBUG -fomit-frame-pointer -ffunction-sections -fdata-sections)
+    add_link_options(-Wl,--gc-sections -Wl,--strip-debug)
+endif()
+
 #add_subdirectory(gl4es)
 #set_target_properties(GL PROPERTIES
 #        LIBRARY_OUTPUT_DIRECTORY ${CMAKE_LIBRARY_OUTPUT_DIRECTORY} # originally ${CMAKE_SOURCE_DIR}/lib
